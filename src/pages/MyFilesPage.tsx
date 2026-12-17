@@ -173,7 +173,7 @@ export function MyFilesPage() {
         return true;
       })
       .sort((a, b) => {
-        let cmp = 0;
+        let cmp: number;
         if (sortBy === "name") cmp = a.name.localeCompare(b.name);
         else if (sortBy === "size_bytes") cmp = a.size_bytes - b.size_bytes;
         else cmp = new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime();
@@ -207,7 +207,7 @@ export function MyFilesPage() {
       try {
         await downloadFile(file.id, file.name);
         count += 1;
-      } catch (err) {
+      } catch {
         toast.error(`Failed to download ${file.name}`);
       }
     }

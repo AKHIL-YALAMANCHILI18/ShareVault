@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Folder } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,16 +37,50 @@ export function NameDialog({
   mode,
   onSubmit,
 }: NameDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {description && <DialogDescription>{description}</DialogDescription>}
+        </DialogHeader>
+        {open && (
+          <NameDialogForm
+            key={initialValue}
+            title={title}
+            initialValue={initialValue}
+            placeholder={placeholder}
+            confirmLabel={confirmLabel}
+            mode={mode}
+            onClose={() => onOpenChange(false)}
+            onSubmit={onSubmit}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function NameDialogForm({
+  title,
+  initialValue,
+  placeholder,
+  confirmLabel,
+  mode,
+  onClose,
+  onSubmit,
+}: {
+  title: string;
+  initialValue: string;
+  placeholder: string;
+  confirmLabel: string;
+  mode: "folder" | "file";
+  onClose: () => void;
+  onSubmit: (name: string) => Promise<void>;
+}) {
   const [name, setName] = useState(initialValue);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setName(initialValue);
-      setError(null);
-    }
-  }, [open, initialValue]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +95,7 @@ export function NameDialog({
     setError(null);
     try {
       await onSubmit(parsed.data.name);
-      onOpenChange(false);
+      onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Operation failed");
     } finally {
@@ -70,34 +104,26 @@ export function NameDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Input
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={placeholder}
-              aria-label={title}
-            />
-            {error && <p className="text-xs text-[#DC2626]">{error}</p>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : confirmLabel}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-1.5">
+        <Input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={placeholder}
+          aria-label={title}
+        />
+        {error && <p className="text-xs text-[#DC2626]">{error}</p>}
+      </div>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving..." : confirmLabel}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 
@@ -116,25 +142,6 @@ export function MoveFileDialog({
   folders,
   onMove,
 }: MoveFileDialogProps) {
-  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
-  const [moving, setMoving] = useState(false);
-
-  useEffect(() => {
-    if (open && file) {
-      setSelectedFolderId(file.folder_id);
-    }
-  }, [open, file]);
-
-  const handleConfirm = async () => {
-    setMoving(true);
-    try {
-      await onMove(selectedFolderId);
-      onOpenChange(false);
-    } finally {
-      setMoving(false);
-    }
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
@@ -142,45 +149,84 @@ export function MoveFileDialog({
           <DialogTitle>Move &ldquo;{file?.name}&rdquo;</DialogTitle>
           <DialogDescription>Select a personal destination folder.</DialogDescription>
         </DialogHeader>
-        <div className="max-h-64 space-y-1 overflow-y-auto rounded-[12px] border border-[#E2E8F0] p-2">
+        {open && file && (
+          <MoveFileBody
+            key={file.id}
+            initialFolderId={file.folder_id}
+            folders={folders}
+            onClose={() => onOpenChange(false)}
+            onMove={onMove}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MoveFileBody({
+  initialFolderId,
+  folders,
+  onClose,
+  onMove,
+}: {
+  initialFolderId: string | null;
+  folders: FolderRecord[];
+  onClose: () => void;
+  onMove: (targetFolderId: string | null) => Promise<void>;
+}) {
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(initialFolderId);
+  const [moving, setMoving] = useState(false);
+
+  const handleConfirm = async () => {
+    setMoving(true);
+    try {
+      await onMove(selectedFolderId);
+      onClose();
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="max-h-64 space-y-1 overflow-y-auto rounded-[12px] border border-[#E2E8F0] p-2">
+        <button
+          type="button"
+          onClick={() => setSelectedFolderId(null)}
+          className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-sm transition-colors ${
+            selectedFolderId === null
+              ? "bg-[#EEF2FF] font-medium text-[#4F46E5]"
+              : "text-[#1E293B] hover:bg-[#F1F5F9]"
+          }`}
+        >
+          <Folder className="h-4 w-4 shrink-0" />
+          <span>My Files (Root)</span>
+        </button>
+        {folders.map((folder) => (
           <button
+            key={folder.id}
             type="button"
-            onClick={() => setSelectedFolderId(null)}
+            onClick={() => setSelectedFolderId(folder.id)}
             className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-sm transition-colors ${
-              selectedFolderId === null
+              selectedFolderId === folder.id
                 ? "bg-[#EEF2FF] font-medium text-[#4F46E5]"
                 : "text-[#1E293B] hover:bg-[#F1F5F9]"
             }`}
           >
             <Folder className="h-4 w-4 shrink-0" />
-            <span>My Files (Root)</span>
+            <span className="truncate">{folder.name}</span>
           </button>
-          {folders.map((folder) => (
-            <button
-              key={folder.id}
-              type="button"
-              onClick={() => setSelectedFolderId(folder.id)}
-              className={`flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-sm transition-colors ${
-                selectedFolderId === folder.id
-                  ? "bg-[#EEF2FF] font-medium text-[#4F46E5]"
-                  : "text-[#1E293B] hover:bg-[#F1F5F9]"
-              }`}
-            >
-              <Folder className="h-4 w-4 shrink-0" />
-              <span className="truncate">{folder.name}</span>
-            </button>
-          ))}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={moving}>
-            Cancel
-          </Button>
-          <Button type="button" onClick={handleConfirm} disabled={moving}>
-            {moving ? "Moving..." : "Move here"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        ))}
+      </div>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose} disabled={moving}>
+          Cancel
+        </Button>
+        <Button type="button" onClick={handleConfirm} disabled={moving}>
+          {moving ? "Moving..." : "Move here"}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 

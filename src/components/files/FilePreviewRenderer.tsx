@@ -30,8 +30,6 @@ export function FilePreviewRenderer({
 
   useEffect(() => {
     if (!blob) {
-      setObjectUrl(null);
-      setTextContent("");
       return;
     }
 
@@ -42,22 +40,28 @@ export function FilePreviewRenderer({
 
     if (category === "image" || category === "pdf") {
       const url = URL.createObjectURL(blob);
-      setObjectUrl(url);
-      return () => URL.revokeObjectURL(url);
+      const id = setTimeout(() => setObjectUrl(url), 0);
+      return () => {
+        clearTimeout(id);
+        URL.revokeObjectURL(url);
+      };
     }
   }, [blob, category]);
 
-  const sanitizedMarkdownHtml = useMemo(() => {
-    if (!isMd || !textContent) return "";
-    const rawHtml = marked.parse(textContent, { async: false }) as string;
-    return DOMPurify.sanitize(rawHtml, { USE_PROFILES: { html: true } });
-  }, [isMd, textContent]);
+  const activeText = blob ? textContent : "";
+  const activeUrl = blob ? objectUrl : null;
 
-  if (category === "image" && objectUrl) {
+  const sanitizedMarkdownHtml = useMemo(() => {
+    if (!isMd || !activeText) return "";
+    const rawHtml = marked.parse(activeText, { async: false }) as string;
+    return DOMPurify.sanitize(rawHtml, { USE_PROFILES: { html: true } });
+  }, [isMd, activeText]);
+
+  if (category === "image" && activeUrl) {
     return (
       <div className="flex items-center justify-center rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 min-h-[360px]">
         <img
-          src={objectUrl}
+          src={activeUrl}
           alt={filename}
           className="max-h-[70vh] max-w-full rounded-[8px] object-contain shadow-xs"
         />
@@ -65,11 +69,11 @@ export function FilePreviewRenderer({
     );
   }
 
-  if (category === "pdf" && objectUrl) {
+  if (category === "pdf" && activeUrl) {
     return (
       <div className="overflow-hidden rounded-[12px] border border-[#E2E8F0] bg-white">
         <iframe
-          src={objectUrl}
+          src={activeUrl}
           title={`Preview of ${filename}`}
           className="h-[72vh] w-full"
         />
@@ -89,7 +93,7 @@ export function FilePreviewRenderer({
 
     return (
       <pre className="max-h-[70vh] overflow-auto rounded-[12px] border border-[#E2E8F0] bg-white p-5 font-mono text-xs leading-relaxed text-[#1E293B] whitespace-pre-wrap break-words">
-        {textContent}
+        {activeText}
       </pre>
     );
   }

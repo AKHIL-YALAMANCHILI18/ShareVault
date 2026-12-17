@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { AuthLayout } from "@/components/authentication/AuthLayout";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ export function SignUpPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [verificationSent, setVerificationSent] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState("");
+  const navigate = useNavigate();
 
   const {
     register,
@@ -44,7 +45,7 @@ export function SignUpPage() {
 
     if (data.session) {
       // Email confirmation disabled in project settings -> signed in immediately
-      window.location.href = "/";
+      navigate("/", { replace: true });
       return;
     }
 

@@ -28,23 +28,23 @@ export function PublicSharePage() {
 
   const [meta, setMeta] = useState<PublicFileMeta | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [errorState, setErrorState] = useState<{ code: string; message: string } | null>(null);
+  const [loading, setLoading] = useState(Boolean(rawToken));
+  const [errorState, setErrorState] = useState<{ code: string; message: string } | null>(
+    rawToken
+      ? null
+      : {
+          code: "INVALID_LINK",
+          message: "This sharing link is missing a valid access token.",
+        }
+  );
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     if (!rawToken) {
-      setErrorState({
-        code: "INVALID_LINK",
-        message: "This sharing link is missing a valid access token.",
-      });
-      setLoading(false);
       return;
     }
 
     let active = true;
-    setLoading(true);
-    setErrorState(null);
 
     fetchPublicFileMeta(rawToken)
       .then(async (data) => {

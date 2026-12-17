@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, Edit3, Save, Share2, Upload, X } from "lucide-react";
@@ -26,9 +26,6 @@ export function FilePreviewPage() {
   const queryClient = useQueryClient();
   const replaceInputRef = useRef<HTMLInputElement>(null);
 
-  const [blob, setBlob] = useState<Blob | null>(null);
-  const [contentError, setContentError] = useState<string | null>(null);
-  const [loadingContent, setLoadingContent] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [editingText, setEditingText] = useState(false);
@@ -41,29 +38,26 @@ export function FilePreviewPage() {
     enabled: Boolean(user?.id && fileId),
   });
 
-  useEffect(() => {
-    if (!file || file.deleted_at) return;
-    if (!isPreviewSupported(file.mime_type, file.name)) return;
+  const previewable = Boolean(file && !file.deleted_at && isPreviewSupported(file.mime_type, file.name));
 
-    let active = true;
-    setLoadingContent(true);
-    setContentError(null);
+  const {
+    data: previewData,
+    isLoading: loadingContent,
+    error: contentQueryError,
+  } = useQuery({
+    queryKey: ["file-preview-blob", file?.id, file?.current_version_id],
+    queryFn: () => fetchFileContentBlob(file!.id, "preview"),
+    enabled: previewable,
+    staleTime: 0,
+    gcTime: 0,
+  });
 
-    fetchFileContentBlob(file.id, "preview")
-      .then(({ blob: fetched }) => {
-        if (active) setBlob(fetched);
-      })
-      .catch((err) => {
-        if (active) setContentError(err instanceof Error ? err.message : "Failed to load preview");
-      })
-      .finally(() => {
-        if (active) setLoadingContent(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [file?.id, file?.current_version_id, file?.deleted_at, file?.mime_type, file?.name]);
+  const blob = previewData?.blob ?? null;
+  const contentError = contentQueryError
+    ? contentQueryError instanceof Error
+      ? contentQueryError.message
+      : "Failed to load preview"
+    : null;
 
   const handleDownload = async () => {
     if (!file) return;
