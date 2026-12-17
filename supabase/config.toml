@@ -1,0 +1,51 @@
+project_id = "sharevault"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[storage.buckets.sharevault-files]
+public = false
+file_size_limit = "10MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/auth/reset-password"]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+
+[functions.upload-file]
+verify_jwt = false
+
+[functions.file-content]
+verify_jwt = false
+
+[functions.manage-sharing]
+verify_jwt = false
+
+[functions.public-share]
+verify_jwt = false
+
+[functions.delete-file]
+verify_jwt = false
