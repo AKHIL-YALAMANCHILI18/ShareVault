@@ -16,7 +16,7 @@ test.describe("ShareVault Authentication & Public Share", () => {
 
   test("validates sign-in form and toggles password visibility", async ({ page }) => {
     await page.goto("/auth/sign-in");
-    const passwordInput = page.getByLabel("Password");
+    const passwordInput = page.getByLabel("Password", { exact: true });
     await expect(passwordInput).toHaveAttribute("type", "password");
     await page.getByRole("button", { name: "Show password" }).click();
     await expect(passwordInput).toHaveAttribute("type", "text");
