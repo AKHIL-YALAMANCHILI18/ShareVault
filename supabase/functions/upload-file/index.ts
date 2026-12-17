@@ -61,6 +61,22 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // Ensure profile exists (handles users created before schema migration)
+    const fallbackName =
+      (user.user_metadata?.display_name as string | undefined) ||
+      (user.user_metadata?.full_name as string | undefined) ||
+      user.email?.split("@")[0] ||
+      "User";
+
+    await supabaseAdmin.from("profiles").upsert(
+      {
+        id: user.id,
+        email: (user.email ?? "").toLowerCase(),
+        display_name: fallbackName,
+      },
+      { onConflict: "id", ignoreDuplicates: true }
+    );
+
     const fileBytes = new Uint8Array(await uploaded.arrayBuffer());
 
     // Case 1: Replace / update existing file (Owner or Editor)
@@ -103,7 +119,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: ownerVersions } = await supabaseAdmin
         .from("file_versions")
-        .select("size_bytes, files!inner(owner_id)")
+        .select("size_bytes, files!file_versions_file_id_fkey!inner(owner_id)")
         .eq("files.owner_id", existingFile.owner_id);
 
       const usedBytes = (ownerVersions ?? []).reduce((sum, v) => sum + (v.size_bytes ?? 0), 0);
@@ -197,7 +213,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: existingVersions } = await supabaseAdmin
       .from("file_versions")
-      .select("size_bytes, files!inner(owner_id)")
+      .select("size_bytes, files!file_versions_file_id_fkey!inner(owner_id)")
       .eq("files.owner_id", user.id);
 
     const usedBytes = (existingVersions ?? []).reduce((sum, v) => sum + (v.size_bytes ?? 0), 0);
